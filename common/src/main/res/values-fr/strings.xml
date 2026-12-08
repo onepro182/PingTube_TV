@@ -764,4 +764,5 @@
         <item quantity="other">%s secondes</item>
     </plurals>
     <string name="webview_too_old">Android System WebView est trop ancien (%1$s). Les vidéos peuvent rester noires. Mettez à jour Android System WebView depuis Google Play.</string>
+    <string name="update_downloading">Téléchargement de la mise à jour</string>
 </resources>

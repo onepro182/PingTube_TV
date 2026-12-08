@@ -2,8 +2,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import com.liskovsoft.appupdatechecker2.AppUpdateChecker;
-import com.liskovsoft.appupdatechecker2.AppUpdateCheckerListener;
+import com.liskovsoft.smartyoutubetv2.common.utils.PingTubeUpdater;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.ErrorFragmentData;
@@ -19,17 +18,18 @@ import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import java.util.ArrayList;
 import java.util.List;
 
-public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdateCheckerListener {
+public class AppUpdatePresenter extends BasePresenter<Void> {
+    private static final long MIN_AUTO_CHECK_INTERVAL_MS = 10 * 60 * 1_000;
+    private static long sLastAutoCheckMs;
+    private PingTubeUpdater.Info mInfo;
     @SuppressLint("StaticFieldLeak")
     private static AppUpdatePresenter sInstance;
-    private final AppUpdateChecker mUpdateChecker;
     private final AppDialogPresenter mSettingsPresenter;
     private final String[] mUpdateManifestUrls;
     private boolean mIsForceCheck;
 
     public AppUpdatePresenter(Context context) {
         super(context);
-        mUpdateChecker = new AppUpdateChecker(context, this);
         mSettingsPresenter = AppDialogPresenter.instance(context);
         mUpdateManifestUrls = context.getResources().getStringArray(R.array.update_urls);
     }
@@ -53,13 +53,63 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
 
         if (forceCheck) {
             LoadingManager.showLoading(getContext(), true);
-            mUpdateChecker.forceCheckForUpdates(mUpdateManifestUrls);
         } else {
-            mUpdateChecker.checkForUpdates(mUpdateManifestUrls);
+            long now = System.currentTimeMillis();
+            if (now - sLastAutoCheckMs < MIN_AUTO_CHECK_INTERVAL_MS) {
+                onFinish();
+                return;
+            }
+            sLastAutoCheckMs = now;
         }
+
+        // Only the small manifest is read here. The APK is downloaded when the user taps Install (see install()).
+        PingTubeUpdater.check(getContext(), mUpdateManifestUrls, new PingTubeUpdater.CheckCallback() {
+            @Override
+            public void onResult(PingTubeUpdater.Info info) {
+                if (info == null) {
+                    onUpdateError(new IllegalStateException("latest"));
+                } else {
+                    mInfo = info;
+                    onUpdateFound(info.versionName, info.changelog, null);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                onUpdateError(new IllegalStateException(message));
+            }
+        });
     }
 
-    @Override
+    private void install() {
+        if (mInfo == null || getContext() == null || PingTubeUpdater.isDownloading()) {
+            return;
+        }
+
+        final Context context = getContext().getApplicationContext();
+        MessageHelpers.showMessage(context, R.string.update_downloading);
+
+        PingTubeUpdater.download(context, mInfo.urls, new PingTubeUpdater.DownloadCallback() {
+            @Override
+            public void onProgress(long done, long total) {
+                String text = total > 0
+                        ? String.format("%s %d / %d MB", context.getString(R.string.update_downloading), done / 1_000_000, total / 1_000_000)
+                        : String.format("%s %d MB", context.getString(R.string.update_downloading), done / 1_000_000);
+                MessageHelpers.showMessage(context, text);
+            }
+
+            @Override
+            public void onDone(String path) {
+                PingTubeUpdater.install(context, path);
+            }
+
+            @Override
+            public void onError(String message) {
+                MessageHelpers.showLongMessage(context, String.format("%s: %s", context.getString(R.string.update_error), message));
+            }
+        });
+    }
+
     public void onUpdateFound(String versionName, List<String> changelog, String apkPath) {
         if (mIsForceCheck) {
             LoadingManager.showLoading(getContext(), false);
@@ -71,16 +121,14 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
         }
     }
 
-    @Override
     public void onUpdateError(Exception error) {
         if (mIsForceCheck) {
             LoadingManager.showLoading(getContext(), false);
 
-            if (AppUpdateCheckerListener.LATEST_VERSION.equals(error.getMessage())) {
+            if ("latest".equals(error.getMessage())) {
                 MessageHelpers.showMessage(getContext(), R.string.update_not_found);
             } else {
-                MessageHelpers.showMessage(getContext(), String.format("%s: %s", getContext().getString(R.string.update_error),
-                        error.getCause() != null ? error.getCause().getMessage() : error.getMessage()));
+                MessageHelpers.showMessage(getContext(), String.format("%s: %s", getContext().getString(R.string.update_error), error.getMessage()));
             }
         }
 
@@ -96,7 +144,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
         mSettingsPresenter.appendSingleButton(
                 UiOptionItem.from(getContext().getString(R.string.install_update), optionItem -> {
                     GeneralData.instance(getContext()).setChangelog(changelog);
-                    mUpdateChecker.installUpdate();
+                    install();
                 }, false));
         mSettingsPresenter.appendStringsCategory(getContext().getString(R.string.update_changelog), createChangelogOptions(changelog));
         //mSettingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.show_again), optionItem -> {
@@ -117,7 +165,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
             @Override
             public void onAction() {
                 GeneralData.instance(getContext()).setChangelog(changelog);
-                mUpdateChecker.installUpdate();
+                install();
             }
 
             @Override

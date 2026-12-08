@@ -144,8 +144,17 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                 }
             } catch (Throwable ignored) {
             }
+            // pt7: the first client tried is the TV one, which needs the TV poToken (BotGuard in the WebView, seconds on an old box), and
+            // each fetch also loads the player script and solves its challenges. Do all that once now, in the background, with one
+            // fetch of a tiny public video, so the first real video finds it done (pt5 warmed the web token, which the TV client doesn't use).
             try {
-                com.liskovsoft.youtubeapi.app.potokennp2.WebPoTokenProvider.INSTANCE.getPoToken("");
+                Thread.sleep(3000);
+                if (!com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager.instance(appContext).isPlayerInForeground()) {
+                    long t0 = System.currentTimeMillis();
+                    com.liskovsoft.youtubeapi.service.YouTubeServiceManager.instance().getMediaItemService()
+                            .getFormatInfoObserve("jNQXAC9IVRw").blockingFirst();
+                    com.liskovsoft.sharedutils.mylogger.Log.d("PingTube", "prewarm done in %s ms", System.currentTimeMillis() - t0);
+                }
             } catch (Throwable ignored) {
             }
         }, "pingtube-prewarm");

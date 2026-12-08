@@ -764,4 +764,5 @@
         <item quantity="other">%s seconds</item>
     </plurals>
     <string name="webview_too_old">Android System WebView is too old (%1$s). Videos may stay black. Update Android System WebView from Google Play.</string>
+    <string name="update_downloading">Downloading update</string>
 </resources>
