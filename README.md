@@ -503,3 +503,7 @@ A: No, this is not possible. SmartTube does not have any code to display ads. Ad
 ## PingTube
 
 PingTube is a fork of [SmartTube](https://github.com/yuliskov/SmartTube) by Yuriy Liskov (GPLv3), with its own name and logo. All upstream credits and the GPLv3 license (see LICENSE) are kept. Source code: this repository. Updates: https://github.com/onepro182/PingTube_Update/releases
+
+## Sous-module modifie (PingTube)
+
+Le moteur YouTube (MediaServiceCore) vient du fork https://github.com/onepro182/PingTube_MediaServiceCore (licence MIT conservee). Difference : l'appel supplementaire des sous-titres automatiques complets est desactive. Voir le README de ce fork pour la resynchronisation avec l'amont.
