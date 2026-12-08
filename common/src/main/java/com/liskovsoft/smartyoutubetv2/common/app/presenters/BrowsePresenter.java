@@ -114,23 +114,44 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
     private static boolean sWebViewChecked;
 
-    // PingTube: les vieilles Android TV ont souvent un WebView trop ancien, ce qui bloque la lecture (ecran noir)
+    // PingTube: tout se fait en arriere-plan, apres l'affichage de l'interface, pour ne jamais ralentir le demarrage.
+    // 1) avertit si le WebView est trop ancien (ecran noir a la lecture sur vieilles Android TV)
+    // 2) prechauffe le jeton de lecture (PO token) pour que la premiere video demarre plus vite
     private void checkOldWebView() {
         if (sWebViewChecked || getContext() == null) {
             return;
         }
         sWebViewChecked = true;
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 26) {
-                android.content.pm.PackageInfo pi = android.webkit.WebView.getCurrentWebViewPackage();
-                String v = pi != null ? pi.versionName : null;
-                int major = v != null && v.contains(".") ? Integer.parseInt(v.substring(0, v.indexOf('.'))) : 0;
-                if (major > 0 && major < 105) {
-                    com.liskovsoft.sharedutils.helpers.MessageHelpers.showLongMessage(getContext(), getContext().getString(R.string.webview_too_old, v));
+        final android.content.Context appContext = getContext().getApplicationContext();
+        Thread t = new Thread(() -> {
+            try {
+                Thread.sleep(4000);
+                int major = 0;
+                String v = null;
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    android.content.pm.PackageInfo pi = android.webkit.WebView.getCurrentWebViewPackage();
+                    v = pi != null ? pi.versionName : null;
+                    major = v != null && v.contains(".") ? Integer.parseInt(v.substring(0, v.indexOf('.'))) : 0;
                 }
+                if (major > 0 && major < 105) {
+                    final String ver = v;
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                        try {
+                            com.liskovsoft.sharedutils.helpers.MessageHelpers.showLongMessage(appContext, appContext.getString(R.string.webview_too_old, ver));
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                }
+            } catch (Throwable ignored) {
             }
-        } catch (Throwable ignored) {
-        }
+            try {
+                com.liskovsoft.youtubeapi.app.potokennp2.WebPoTokenProvider.INSTANCE.getPoToken("");
+            } catch (Throwable ignored) {
+            }
+        }, "pingtube-prewarm");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.setDaemon(true);
+        t.start();
     }
 
     @Override
