@@ -112,9 +112,31 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         sInstance = null;
     }
 
+    private static boolean sWebViewChecked;
+
+    // PingTube: les vieilles Android TV ont souvent un WebView trop ancien, ce qui bloque la lecture (ecran noir)
+    private void checkOldWebView() {
+        if (sWebViewChecked || getContext() == null) {
+            return;
+        }
+        sWebViewChecked = true;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                android.content.pm.PackageInfo pi = android.webkit.WebView.getCurrentWebViewPackage();
+                String v = pi != null ? pi.versionName : null;
+                int major = v != null && v.contains(".") ? Integer.parseInt(v.substring(0, v.indexOf('.'))) : 0;
+                if (major > 0 && major < 105) {
+                    com.liskovsoft.sharedutils.helpers.MessageHelpers.showLongMessage(getContext(), getContext().getString(R.string.webview_too_old, v));
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Override
     public void onViewInitialized() {
         super.onViewInitialized();
+        checkOldWebView();
 
         if (getView() == null) {
             return;
