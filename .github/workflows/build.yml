@@ -31,7 +31,7 @@ jobs:
           echo "$SIGNING_KEY" | base64 --decode > "$GITHUB_WORKSPACE/key.jks"
           {
             echo "storePassword=$KEY_STORE_PASSWORD"
-            echo "keyAlias=$ALIAS"
+            echo "keyAlias=pingtube"
             echo "keyPassword=$KEY_PASSWORD"
             echo "storeFile=$GITHUB_WORKSPACE/key.jks"
           } > keystore.properties
