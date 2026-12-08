@@ -52,13 +52,7 @@ public class AboutSettingsPresenter extends BasePresenter<Void> {
 
         appendUpdateSource(settingsPresenter);
 
-        appendInstallBridge(settingsPresenter);
-
-        if (!Helpers.equalsAny(country, "RU", "UA")) {
-            appendDonation(settingsPresenter);
-            appendFeedback(settingsPresenter);
-            appendLinks(settingsPresenter);
-        }
+        appendLinks(settingsPresenter);
 
         settingsPresenter.showDialog(mainTitle);
     }
